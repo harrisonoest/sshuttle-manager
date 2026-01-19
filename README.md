@@ -1,6 +1,6 @@
-# SSHuttle Manager (Rust)
+# SSHuttle Manager
 
-A CLI and TUI tool for managing sshuttle VPN connections with saved configurations.
+A CLI and TUI tool for managing [sshuttle](https://github.com/sshuttle/sshuttle) VPN connections with saved configurations.
 
 ## Features
 
@@ -96,3 +96,7 @@ PID files are stored in `~/.config/sshuttle-manager/pids/`.
 - sshuttle installed and in PATH
 - SSH access to remote hosts
 - Root/sudo privileges (required by sshuttle)
+
+## Acknowledgements
+
+The `sshuttle` tool is the basis for this TUI app, which is found here: [sshuttle](https://github.com/sshuttle/sshuttle).
