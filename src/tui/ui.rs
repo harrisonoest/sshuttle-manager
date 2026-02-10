@@ -27,8 +27,11 @@ pub fn draw(f: &mut Frame, app: &App) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .title("SSHuttle Manager"),
+                .border_style(Style::default().fg(Color::DarkGray))
+                .title("SSHuttle Manager")
+                .title_style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
         )
+        .style(Style::default().fg(Color::DarkGray))
         .highlight_style(
             Style::default()
                 .fg(Color::Cyan)
@@ -47,7 +50,13 @@ pub fn draw(f: &mut Frame, app: &App) {
         "↑/k ↓/j: Navigate | Enter/s: Start | x: Stop | X: Stop All | Tab: Switch View | q: Quit",
     )
     .style(Style::default().fg(Color::DarkGray))
-    .block(Block::default().borders(Borders::ALL).title("Keys"));
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title("Keys")
+            .title_style(Style::default().fg(Color::Yellow)),
+    );
     f.render_widget(help, chunks[2]);
 
     // Status message
@@ -70,32 +79,41 @@ fn draw_tunnels(f: &mut Frame, app: &App, area: Rect) {
         .map(|(i, &name)| {
             let tunnel = &app.config.tunnels[name];
             let active = process::is_tunnel_active(name, &app.config);
-            let status = if active { "● ACTIVE" } else { "○ stopped" };
-            let status_color = if active { Color::Green } else { Color::Gray };
+            let selected = i == app.selected;
+
+            let (status, status_color) = if active {
+                ("● ACTIVE", Color::Green)
+            } else {
+                ("○ stopped", Color::Gray)
+            };
 
             let user = tunnel.user.as_deref().unwrap_or("~");
             let port = tunnel.port.unwrap_or(22);
-            let line = format!(
-                "{:<15} {:>10}  {}@{}:{}  {}",
-                name,
-                status,
-                user,
-                tunnel.host,
-                port,
-                tunnel.subnets.join(", ")
-            );
 
-            let style = if i == app.selected {
-                Style::default().bg(Color::DarkGray).fg(Color::White)
-            } else {
-                Style::default().fg(status_color)
-            };
+            let bg = if selected { Color::DarkGray } else { Color::Reset };
+            let name_color = if selected { Color::White } else { Color::Cyan };
+            let detail_color = if selected { Color::White } else { Color::DarkGray };
 
-            ListItem::new(Span::styled(line, style))
+            let line = Line::from(vec![
+                Span::styled(format!("{:<15} ", name), Style::default().fg(name_color).bg(bg)),
+                Span::styled(format!("{:>10}", status), Style::default().fg(status_color).bg(bg)),
+                Span::styled(
+                    format!("  {}@{}:{}  {}", user, tunnel.host, port, tunnel.subnets.join(", ")),
+                    Style::default().fg(detail_color).bg(bg),
+                ),
+            ]);
+
+            ListItem::new(line)
         })
         .collect();
 
-    let list = List::new(items).block(Block::default().borders(Borders::ALL).title("Tunnels"));
+    let list = List::new(items).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title("Tunnels")
+            .title_style(Style::default().fg(Color::Yellow)),
+    );
     f.render_widget(list, area);
 }
 
@@ -107,18 +125,27 @@ fn draw_groups(f: &mut Frame, app: &App, area: Rect) {
         .enumerate()
         .map(|(i, &name)| {
             let tunnels = &app.config.groups[name];
-            let line = format!("{}: {}", name, tunnels.join(", "));
+            let selected = i == app.selected;
 
-            let style = if i == app.selected {
-                Style::default().bg(Color::DarkGray).fg(Color::White)
-            } else {
-                Style::default().fg(Color::White)
-            };
+            let bg = if selected { Color::DarkGray } else { Color::Reset };
+            let name_color = if selected { Color::White } else { Color::Magenta };
+            let detail_color = if selected { Color::White } else { Color::DarkGray };
 
-            ListItem::new(Span::styled(line, style))
+            let line = Line::from(vec![
+                Span::styled(format!("{}: ", name), Style::default().fg(name_color).bg(bg)),
+                Span::styled(tunnels.join(", "), Style::default().fg(detail_color).bg(bg)),
+            ]);
+
+            ListItem::new(line)
         })
         .collect();
 
-    let list = List::new(items).block(Block::default().borders(Borders::ALL).title("Groups"));
+    let list = List::new(items).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title("Groups")
+            .title_style(Style::default().fg(Color::Yellow)),
+    );
     f.render_widget(list, area);
 }
