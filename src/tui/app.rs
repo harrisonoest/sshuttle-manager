@@ -14,6 +14,12 @@ pub enum View {
     Groups,
 }
 
+/// Deferred action that requires terminal suspension (for sudo prompts).
+pub enum Action {
+    StartTunnel(String),
+    StartGroup(String, Vec<String>),
+}
+
 /// Application state.
 pub struct App {
     pub config: Config,
@@ -21,6 +27,7 @@ pub struct App {
     pub view: View,
     pub running: bool,
     pub message: Option<(String, bool)>, // (msg, is_error)
+    pub pending_action: Option<Action>,
 }
 
 impl App {
@@ -31,6 +38,7 @@ impl App {
             view: View::Tunnels,
             running: true,
             message: None,
+            pending_action: None,
         }
     }
 
@@ -92,11 +100,8 @@ impl App {
                         self.set_message(&format!("'{}' already running", name), true);
                         return;
                     }
-                    if let Some(tunnel) = self.config.tunnels.get(name) {
-                        match process::start_tunnel(name, tunnel) {
-                            Ok(_) => self.set_message(&format!("Started '{}'", name), false),
-                            Err(e) => self.set_message(&format!("Failed: {}", e), true),
-                        }
+                    if self.config.tunnels.contains_key(name) {
+                        self.pending_action = Some(Action::StartTunnel(name.clone()));
                     }
                 }
             }
@@ -105,10 +110,7 @@ impl App {
                 if let Some(&name) = names.get(self.selected)
                     && let Some(tunnels) = self.config.groups.get(name).cloned()
                 {
-                    match process::start_group(name, &tunnels, &self.config) {
-                        Ok(_) => self.set_message(&format!("Started group '{}'", name), false),
-                        Err(e) => self.set_message(&format!("Failed: {}", e), true),
-                    }
+                    self.pending_action = Some(Action::StartGroup(name.clone(), tunnels));
                 }
             }
         }
@@ -171,6 +173,38 @@ pub fn run(config: Config) -> Result<()> {
             && key.kind == KeyEventKind::Press
         {
             app.handle_key(key.code);
+        }
+
+        // Execute pending actions with terminal suspended so sudo can prompt properly
+        if let Some(action) = app.pending_action.take() {
+            disable_raw_mode()?;
+            execute!(stdout(), LeaveAlternateScreen)?;
+
+            let result = match action {
+                Action::StartTunnel(ref name) => {
+                    let tunnel = &app.config.tunnels[name];
+                    process::start_tunnel(name, tunnel)
+                }
+                Action::StartGroup(ref name, ref tunnels) => {
+                    process::start_group(name, tunnels, &app.config)
+                }
+            };
+
+            match (&action, result) {
+                (Action::StartTunnel(name), Ok(_)) => {
+                    app.set_message(&format!("Started '{}'", name), false);
+                }
+                (Action::StartGroup(name, _), Ok(_)) => {
+                    app.set_message(&format!("Started group '{}'", name), false);
+                }
+                (_, Err(e)) => {
+                    app.set_message(&format!("Failed: {}", e), true);
+                }
+            }
+
+            enable_raw_mode()?;
+            execute!(stdout(), EnterAlternateScreen)?;
+            terminal.clear()?;
         }
     }
 
